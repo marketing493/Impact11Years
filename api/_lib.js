@@ -135,13 +135,19 @@ export const db = {
   async checkIn(email) {
     if (sql) {
       await schema();
-      const rows = await sql`UPDATE ia_passes SET checked_in_at = COALESCE(checked_in_at, now()) WHERE email = ${email} RETURNING checked_in_at`;
-      return rows.length ? new Date(rows[0].checked_in_at).toISOString() : null;
+      /* only the first scan sets the time, even when two doors scan the same pass at the same moment */
+      const first = await sql`UPDATE ia_passes SET checked_in_at = now() WHERE email = ${email} AND checked_in_at IS NULL RETURNING checked_in_at`;
+      if (first.length) return { at: new Date(first[0].checked_in_at).toISOString(), first: true };
+      const rows = await sql`SELECT checked_in_at FROM ia_passes WHERE email = ${email}`;
+      return rows.length && rows[0].checked_in_at ? { at: new Date(rows[0].checked_in_at).toISOString(), first: false } : null;
     }
     const p = JSON.parse(await redis('HGET', 'passes', email));
-    p.checkedInAt ||= new Date().toISOString();
+    if (p.checkedInAt) return { at: p.checkedInAt, first: false };
+    const now = new Date().toISOString(), first = await redis('HSETNX', 'checkins', email, now); // atomic: one winner
+    const at = first ? now : await redis('HGET', 'checkins', email);
+    p.checkedInAt = at;
     await redis('HSET', 'passes', email, JSON.stringify(p));
-    return p.checkedInAt;
+    return { at, first: Boolean(first) };
   },
   async passStats() {
     if (sql) {

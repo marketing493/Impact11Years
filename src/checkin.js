@@ -1,6 +1,6 @@
 /* =====================================================================
-   Entry passes: each signed-in person's QR (name + email + fixed 6-digit PIN), drawn in the site's style,
-   and the organiser check-in scanner (camera + typed PIN fallback).
+   Entry passes: each signed-in person's QR, drawn in the site's style,
+   and the organiser check-in scanner (camera only: the QR code is required).
    ===================================================================== */
 
 /* the person's pass, kept on the device so it still shows with weak venue Wi-Fi */
@@ -28,14 +28,13 @@ async function loadPass(force){if(!S.user||!S.server)return;if(!force&&S.pass&&S
  try{const r=await fetch('/api/pass',{cache:'no-store',credentials:'same-origin'});if(!r.ok)return;const p=await r.json();
   S.pass=p;store.set('ia11-pass',p);if(typeof applyPassenger==='function')applyPassenger()}catch(e){}}
 
-/* tapping the QR on the opened pass shows it large, with the name and PIN, ready for the door */
+/* tapping the QR on the opened pass shows it large, with the name, ready for the door */
 addEventListener('click',e=>{const stub=e.target.closest&&e.target.closest('.env.open .bp-stub');if(!stub)return;e.preventDefault();e.stopPropagation();showPass()},true);
 function showPass(){if(!S.pass){toast(S.user?'Your entry pass is loading. Try again in a moment.':'Sign in to get your entry pass.');return}
  const p=S.pass,w=document.createElement('div');w.className='modal-w how-w pass-w';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Your entry pass');
  w.innerHTML=`<div class="modal how pass-big"><div class="how-h"><h3>Your entry pass</h3><button class="icon-btn how-x" aria-label="Close">${ic('x',18)}</button></div>
   <div class="pb-qr">${qrSvg(p.code)}</div>
   <div class="pb-who"><b>${esc(p.name)}</b><span>${esc(p.email)}</span></div>
-  <div class="pb-pin"><small>PIN</small><b class="tn">${p.pin.slice(0,3)} ${p.pin.slice(3)}</b></div>
   <p class="pb-note">Show this at the entrance on 17 December. Turn your screen brightness up.</p></div>`;
  const close=()=>{w.remove();document.removeEventListener('keydown',k)},k=e=>{if(e.key==='Escape')close()};
  w.addEventListener('click',e=>{if(e.target===w||e.target.closest('.how-x'))close()});document.addEventListener('keydown',k);document.body.append(w)}
@@ -47,8 +46,7 @@ async function openCheckin(){if(CK)return;
  const w=document.createElement('div');w.className='ck-w';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Entrance check-in');
  w.innerHTML=`<div class="ck"><div class="ck-h"><h3>Entrance check-in</h3><span class="ck-count tn"></span><button class="icon-btn ck-x" aria-label="Close scanner">${ic('x',18)}</button></div>
   <div class="ck-cam"><video playsinline muted></video><span class="ck-aim" aria-hidden="true"></span><p class="ck-msg">Starting the camera…</p></div>
-  <div class="ck-res" role="status" aria-live="assertive"></div>
-  <form class="ck-pin"><label for="ck-pin">Or type their 6-digit PIN</label><div class="row"><input id="ck-pin" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="123 456"><button class="btn" type="submit">Check in</button></div></form></div>`;
+  <div class="ck-res" role="status" aria-live="assertive"></div></div>`;
  document.body.append(w);
  const video=w.querySelector('video'),msg=w.querySelector('.ck-msg'),res=w.querySelector('.ck-res'),count=w.querySelector('.ck-count');
  CK={w,stream:null,timer:0,last:'',lastAt:0,busy:false};
@@ -61,16 +59,15 @@ async function openCheckin(){if(CK)return;
    else if(j.ok)show('warn','Already checked in · '+j.name,'First scanned at '+new Date(j.at).toLocaleTimeString('en-IN',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}));
    else show('bad',j.error||'Not a valid pass','');tally(j)}
   catch(e){show('bad','No connection','Check the Wi-Fi and scan again.')}
-  finally{setTimeout(()=>{if(CK)CK.busy=false},1200)}}
- w.querySelector('.ck-pin').addEventListener('submit',e=>{e.preventDefault();const i=w.querySelector('#ck-pin'),pin=i.value.replace(/\D/g,'');if(pin.length!==6){show('bad','A PIN has 6 digits','');return}i.value='';CK.busy=false;check({pin})});
+  finally{setTimeout(()=>{if(CK)CK.busy=false},700)}}
  const close=()=>{if(!CK)return;clearTimeout(CK.timer);CK.stream&&CK.stream.getTracks().forEach(t=>t.stop());w.remove();CK=null};
  w.querySelector('.ck-x').addEventListener('click',close);
  fetch('/api/admin',{headers:adminHeaders(),cache:'no-store'}).then(r=>r.json()).then(tally).catch(()=>{});
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.textContent='This browser cannot use the camera here. Type the PIN instead.';return}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.textContent='This browser cannot use the camera here. Open the scanner in Chrome or Safari on a phone.';return}
  try{CK.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});video.srcObject=CK.stream;await video.play();msg.textContent='Point the camera at the QR code'}
- catch(e){msg.textContent='Camera blocked. Allow camera access for this site, or type the PIN.';return}
+ catch(e){msg.textContent='Camera blocked. Allow camera access for this site, then close and reopen the scanner.';return}
  let detector=null;try{if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code'))detector=new BarcodeDetector({formats:['qr_code']})}catch(e){}
- if(!detector){try{await loadJsQR()}catch(e){msg.textContent='The scanner could not load. Type the PIN instead.';return}}
+ if(!detector){try{await loadJsQR()}catch(e){msg.textContent='The scanner could not load. Check the connection, then close and reopen the scanner.';return}}
  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
  const tick=async()=>{if(!CK)return;
   if(!CK.busy&&video.readyState>=2){let text='';
