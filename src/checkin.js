@@ -51,7 +51,7 @@ async function openCheckin(){if(CK)return;
  const video=w.querySelector('video'),msg=w.querySelector('.ck-msg'),res=w.querySelector('.ck-res'),count=w.querySelector('.ck-count');
  CK={w,stream:null,timer:0,last:'',lastAt:0,busy:false};
  const show=(kind,title,sub)=>{res.className='ck-res '+kind;res.innerHTML=`<b>${esc(title)}</b>${sub?`<span>${esc(sub)}</span>`:''}`;if(navigator.vibrate)navigator.vibrate(kind==='ok'?60:[40,60,40])};
- const tally=j=>{if(j&&typeof j.passes==='number')count.textContent=`${j.checkedIn} of ${j.passes} checked in`};
+ const tally=j=>{if(j&&typeof j.checkedIn==='number')count.textContent=`${j.checkedIn} of ${j.expected||700} checked in`};
  async function check(body){if(CK.busy)return;CK.busy=true;
   try{const r=await fetch('/api/admin',{method:'POST',headers:adminHeaders(),body:JSON.stringify({action:'checkin',...body})});const j=await r.json().catch(()=>({}));
    if(r.status===401&&!j.reason){show('bad','Organizer sign-in expired','Close the scanner and sign in again.');return}
