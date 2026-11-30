@@ -85,7 +85,7 @@ Redeploy after adding the variables.
 ### 4. Run the reminder job every minute
 `/api/notify` sends the reminders. Something has to call it every minute.
 
-- **Vercel Pro:** add this to `vercel.json` and redeploy. Vercel sends the `CRON_SECRET` automatically.
+- **Vercel Pro (this project):** already set in `vercel.json`. Vercel calls it every minute on the production deployment and sends the `CRON_SECRET` automatically.
   ```json
   "crons": [{ "path": "/api/notify", "schedule": "* * * * *" }]
   ```
