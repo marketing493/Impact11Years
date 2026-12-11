@@ -4,3 +4,4 @@ public/
 node_modules/
 .env*
 brand-kit/*.zip
+qr/boarding-pass-print-*.png
